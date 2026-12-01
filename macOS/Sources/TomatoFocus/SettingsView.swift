@@ -9,6 +9,13 @@ struct SettingsView: View {
     @State private var haptics: Bool
     private let cream = Color(red: 0.96, green: 0.94, blue: 0.87)
     private let coral = Color(red: 1, green: 0.40, blue: 0.33)
+    var previewTitle: String {
+        controller.isPreviewing ? localized("Stop preview", "停止预览") : localized("Try the reminder", "看看休息提醒")
+    }
+    func togglePreview() {
+        if controller.isPreviewing { controller.dismiss() }
+        else { controller.preview() }
+    }
     init(controller: AppController) {
         self.controller = controller
         _loginItem = ObservedObject(wrappedValue: controller.loginItem)
@@ -59,10 +66,8 @@ struct SettingsView: View {
             .padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 18))
             HStack {
-                Button(controller.isPreviewing ? localized("Stop preview", "停止预览") : localized("Try the reminder", "看看休息提醒")) {
-                    if controller.isPreviewing { controller.dismiss() }
-                    else { controller.preview() }
-                }.buttonStyle(.plain).foregroundStyle(coral).disabled(controller.isFocusing)
+                Button(previewTitle, action: togglePreview)
+                    .buttonStyle(.plain).foregroundStyle(coral).disabled(controller.isFocusing)
                     .accessibilityIdentifier("reminder-preview")
                 Spacer()
                 Text("macOS · \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")

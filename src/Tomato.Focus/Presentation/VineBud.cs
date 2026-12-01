@@ -20,7 +20,6 @@ namespace Tomato
         static readonly Geometry rightEye = Shape("M 16,-31 Q 9,-30 3,-26 L 4,-21 Q 11,-17 15,-23 Z");
         double mouthOpening = double.NaN;
         StreamGeometry jaw, seam;
-
         // Initialize frozen artwork before a surface starts its animation clock.
         static VineBud()
         {
