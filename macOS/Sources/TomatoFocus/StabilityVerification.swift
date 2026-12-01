@@ -16,24 +16,35 @@ enum StabilityVerification {
             defer { keepAlive.invalidate() }
             while Date() < until { RunLoop.main.run(mode: mode, before: until) }
         }
-        func findPreview(_ element: Any) -> (any NSAccessibilityProtocol)? {
-            guard let accessible = element as? any NSAccessibilityProtocol else { return nil }
-            if accessible.accessibilityIdentifier() == "reminder-preview" { return accessible }
-            for child in accessible.accessibilityChildren() ?? [] {
+        // SwiftUI's accessibility bridge implements the selectors without adopting
+        // NSAccessibilityProtocol on every node. Query capabilities, not conformance.
+        func attribute(_ element: NSObject, _ key: String) -> Any? {
+            element.responds(to: NSSelectorFromString(key)) ? element.value(forKey: key) : nil
+        }
+        func findPreview(_ element: Any) -> NSObject? {
+            guard let accessible = element as? NSObject else { return nil }
+            if attribute(accessible, "accessibilityIdentifier") as? String == "reminder-preview" { return accessible }
+            for child in attribute(accessible, "accessibilityChildren") as? [Any] ?? [] {
                 if let found = findPreview(child) { return found }
             }
             return nil
         }
-        func button() -> (any NSAccessibilityProtocol)? {
+        func button() -> NSObject? {
             for window in NSApp.windows where window.styleMask.contains(.titled) {
                 window.contentView?.layoutSubtreeIfNeeded()
                 if let found = findPreview(window) { return found }
             }
             return nil
         }
+        func press() -> Bool {
+            guard let element = button() else { return false }
+            return (element as AnyObject).accessibilityPerformPress?() ?? false
+        }
         func checkButton(_ previewing: Bool) {
             let title = previewing ? localized("Stop preview", "停止预览") : localized("Try the reminder", "看看休息提醒")
-            require(button()?.accessibilityLabel() == title, "Preview button label must match controller: \(title)")
+            let preview = button()
+            let actual = preview.flatMap { attribute($0, "accessibilityLabel") as? String ?? attribute($0, "accessibilityTitle") as? String }
+            require(actual == title, "Preview button must show \(title); actual: \(actual ?? "missing button/title")")
         }
         c.state.wheelSound = false; c.state.completionSound = false
         c.state.effectsSound = false; c.state.haptics = false
@@ -48,16 +59,16 @@ enum StabilityVerification {
             require(!c.isPreviewing, "A real alarm is not a preview")
             c.dismiss(); pump(0.6)
             c.showSettings(); pump(0.2); checkButton(false)
-            require(button()?.accessibilityPerformPress() == true, "Start preview through Preferences")
+            require(press(), "Start preview through Preferences")
             pump(0.2)
             require(c.isPreviewing && c.isAlarming, "Preview starts")
             checkButton(true)
             c.showSettings(); pump(0.2); checkButton(true)
-            require(button()?.accessibilityPerformPress() == true, "Stop preview through rebuilt Preferences")
+            require(press(), "Stop preview through rebuilt Preferences")
             pump(0.2)
             require(!c.isPreviewing && !c.isAlarming && c.overlay == nil, "Stop preview removes reminder")
             checkButton(false)
-            require(button()?.accessibilityPerformPress() == true, "Preview restarts")
+            require(press(), "Preview restarts")
             pump(0.2); checkButton(true)
             pump(8.1, mode: .eventTracking)
             require(!c.isPreviewing && !c.isAlarming && c.overlay == nil, "Preview expires during menu tracking")
