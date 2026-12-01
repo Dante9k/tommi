@@ -1,17 +1,15 @@
-# Tommi 1.1.23 for Windows
+# Tommi 1.1.31 for Windows (unreleased preview)
 
-- The returning branch first takes the tomato's weight, bends and lets it drop, then pulls it along an elastic arc into the distance.
-- Position and apparent size now come from the same perspective camera. Branch taper, leaf size, delayed tilt and subtle distance shading follow the same motion instead of playing a separate shrink animation.
-- Near the bottom edge the drop is gentler. Opening from the tray during return preserves the current pose for a smooth handoff. Active focus remains visible and never goes idle.
+The idle-return animation starts its clock at the first composition frame, so window setup and trajectory preparation no longer consume its opening. Repeated callbacks for the same composition time are ignored, and vine samples/normals are reused to reduce temporary allocations. The stem-biting bud from 1.1.30 is retained.
 
-Download `Tommi-1.1.23-Setup.exe` or the portable `win-x64.zip`. Quit the running app through its tray menu before upgrading. Installation does not automatically launch the app. Launch at login remains optional and defaults on at first launch. The internal executable remains `Tomato.exe` for compatibility.
+Native regressions include rendering, focus, preferences, language switching, mouse capture/pickup with system animations disabled, and the inactivity deadline. Three real animation runs are measured against the PR base on the same Windows runner; see [validation notes](VALIDATION.md) for results and remaining device coverage.
 
-Requires Windows 10/11 x64 and .NET Framework 4.8. App and installer are unsigned; archives exclude development verification tools and include SHA-256 checksums. macOS remains at 1.1.18; this hanging interaction is currently Windows-only.
+Build `Tommi-1.1.31-Setup.exe` or the portable ZIP. Quit the old app before upgrading. Windows 10/11 x64 and .NET Framework 4.8; installer and application remain unsigned. macOS has separate 1.1.19 fixes. This preview has not been released or deployed to the website.
 
 ## 简体中文
 
-- 枝条接住番茄后先承重、拉弯和下坠，再带着惯性沿弧线拉向远处。
-- 位置与大小统一由透视距离决定；枝条粗细、叶片、滞后倾转和轻微远处色调跟随同一运动，取消独立缩小动画。
-- 靠近底边时减轻下坠幅度；收回中从托盘展开时平滑接续当前姿态。专注中仍保持倒计时显示，不进入待机。
+挂回动画从第一帧开始计时，窗口准备和轨迹计算不再消耗开头的播放时间。同一合成时刻的重复回调只处理一次，枝条取样和法线复用，减少临时数组；保留 1.1.30 的芽头咬合交互。
 
-下载 `Tommi-1.1.23-Setup.exe` 安装，或使用便携 ZIP。升级前从托盘正常退出旧版；安装不会自动打开程序。自启动仍可在设置中关闭。支持 Windows 10/11 x64、.NET Framework 4.8。内部程序名保留 `Tomato.exe`；正式包不含开发验证工具，并附 SHA-256 校验。程序和安装器暂未签名。Mac 版本仍为 1.1.18，本次待机交互仅更新 Windows。
+验证包含渲染、专注、设置、语言切换、关闭系统动画时的真实鼠标摘取和一分钟闲置期限。同一 Windows 测试机执行三轮动画并对照原版，结果与设备边界见[验证记录](VALIDATION.md)。
+
+构建 `Tommi-1.1.31-Setup.exe` 或便携 ZIP，升级前正常退出旧版。支持 Windows 10/11 x64、.NET Framework 4.8；程序和安装器尚未签名。Mac 独立升级为 1.1.19。本预览版尚未发布或部署到官网。

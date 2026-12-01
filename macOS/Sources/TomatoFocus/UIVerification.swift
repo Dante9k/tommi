@@ -15,8 +15,12 @@ enum UIVerification {
         func require(_ condition: @autoclosure () -> Bool, _ message: String) {
             if !condition() { fputs("UI verification failed: \(message)\n", stderr); exit(1) }
         }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 15) {
+        DispatchQueue.global().asyncAfter(deadline: .now() + 30) {
             fputs("UI verification timed out\n", stderr); exit(1)
+        }
+        if CommandLine.arguments.contains("--verify-stability") {
+            StabilityVerification.run(controller: c, directory: directory)
+            return
         }
         if CommandLine.arguments.contains("--verify-login-service") {
             require(ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true", "System login-item verification is restricted to disposable CI Macs")

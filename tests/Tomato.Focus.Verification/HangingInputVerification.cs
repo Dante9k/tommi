@@ -122,8 +122,11 @@ namespace Tomato.Tests
                     }
                     else if (stage == 10)
                     {
-                        Require(c.Idle.Window != null && c.Idle.Window.Motion.Phase == HangingPhase.Detaching, "Crossing the threshold starts picking automatically; phase=" + (c.Idle.Window == null ? "none" : c.Idle.Window.Motion.Phase.ToString()) + ", scale=" + scale + ", captured=" + (c.Idle.Window != null && c.Idle.Window.IsMouseCaptured));
-                        Require(!c.Idle.Window.IsMouseCaptured, "Picking releases native mouse capture");
+                        if (SystemParameters.ClientAreaAnimation)
+                            Require(c.Idle.Window != null && c.Idle.Window.Motion.Phase == HangingPhase.Detaching, "Crossing the threshold starts picking automatically; phase=" + (c.Idle.Window == null ? "none" : c.Idle.Window.Motion.Phase.ToString()) + ", scale=" + scale + ", captured=" + (c.Idle.Window != null && c.Idle.Window.IsMouseCaptured));
+                        else
+                            Require(!c.Idle.IsHanging && c.Window.IsVisible, "Reduced-motion pickup hands off immediately");
+                        Require(System.Windows.Input.Mouse.Captured == null, "Picking releases native mouse capture");
                         mouse_event(4, 0, 0, 0, UIntPtr.Zero);
                         down = false;
                     }

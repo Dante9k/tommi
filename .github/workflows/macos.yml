@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-14, macos-15-intel]
+        runner: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
@@ -25,7 +25,7 @@ jobs:
       - name: Build, test and package universal app
         run: bash scripts/build-macos.sh
       - name: Upload Mac app and disk image
-        if: matrix.runner == 'macos-14'
+        if: matrix.runner == 'macos-15'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: tomato-focus-macos-universal

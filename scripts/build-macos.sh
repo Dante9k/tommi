@@ -51,6 +51,7 @@ codesign --force --sign - --timestamp=none "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 lipo "$CONTENTS/MacOS/Tommi" -verify_arch arm64 x86_64
 "$CONTENTS/MacOS/Tommi" --verify-ui "$BUILD/verification"
+"$CONTENTS/MacOS/Tommi" --verify-ui "$BUILD/verification/stability" --verify-stability
 python3 - "$BUILD/verification" <<'PY'
 import datetime
 import json

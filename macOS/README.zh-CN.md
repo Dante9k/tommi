@@ -4,6 +4,8 @@
 
 基于 Swift、AppKit 和 SwiftUI 的原生 Mac 番茄钟，无 Electron 和第三方依赖。支持 **macOS 13 Ventura 及以上**，一个通用程序同时支持 **Apple Silicon 和 Intel**。
 
+预览版 1.1.19 修复菜单打开时的到期提醒、预览停止按钮和截止时刻的小数秒保存。旧设置自动兼容；新版截止时刻保存为带小数的 Unix 时间戳，降回 1.1.18 前请先取消正在进行的计时并正常退出。
+
 ## 安装
 
 在 [GitHub Releases](https://github.com/Dante9k/tommi/releases) 下载 Mac DMG 或 ZIP，也可以从成功的 [macOS 构建](https://github.com/Dante9k/tommi/actions/workflows/macos.yml) 下载 `tomato-focus-macos-universal`。

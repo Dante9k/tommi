@@ -4,6 +4,8 @@ English | [简体中文](README.zh-CN.md)
 
 The native Mac edition of **朱果 · Tommi**, built with Swift, AppKit and SwiftUI. No Electron runtime or third-party packages. Supports **macOS 13 Ventura or later**, with one universal app for **Apple Silicon and Intel**.
 
+Preview 1.1.19 fixes reminders while menus are open, the preview stop button, and subsecond deadline persistence. Older settings load automatically. New deadlines are stored as fractional Unix timestamps; quit/cancel a timer before downgrading to 1.1.18.
+
 ## Install
 
 Download the Mac disk image or ZIP from [GitHub Releases](https://github.com/Dante9k/tommi/releases), or the `tomato-focus-macos-universal` artifact from a successful [macOS build](https://github.com/Dante9k/tommi/actions/workflows/macos.yml).

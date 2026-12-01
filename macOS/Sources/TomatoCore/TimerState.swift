@@ -54,12 +54,29 @@ public final class StateStore {
     public func load() throws -> TimerState {
         guard FileManager.default.fileExists(atPath: url.path) else { return TimerState() }
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let value = try decoder.singleValueContainer()
+            // New files retain subsecond precision; still accept the ISO dates saved
+            // by earlier versions (and fractional ISO dates from migration tools).
+            if let seconds = try? value.decode(Double.self) {
+                guard seconds.isFinite, seconds >= Date.distantPast.timeIntervalSince1970,
+                      seconds <= Date.distantFuture.timeIntervalSince1970 else {
+                    throw DecodingError.dataCorruptedError(in: value, debugDescription: "Deadline is out of range")
+                }
+                return Date(timeIntervalSince1970: seconds)
+            }
+            let text = try value.decode(String.self)
+            let formatter = ISO8601DateFormatter()
+            if let date = formatter.date(from: text) { return date }
+            formatter.formatOptions.insert(.withFractionalSeconds)
+            if let date = formatter.date(from: text) { return date }
+            throw DecodingError.dataCorruptedError(in: value, debugDescription: "Invalid deadline")
+        }
         return try decoder.decode(TimerState.self, from: Data(contentsOf: url))
     }
     public func save(_ state: TimerState) throws {
         let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
+        encoder.dateEncodingStrategy = .secondsSince1970
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try encoder.encode(state).write(to: url, options: .atomic)
