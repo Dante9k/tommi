@@ -17,6 +17,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var hasReportedSaveError = false
     private(set) var isAnimating = false
     private(set) var isAlarming = false
+    var isPreviewing: Bool { previewTimer != nil }
     var isFocusing: Bool { state.deadline != nil && !isAlarming }
     var verificationDirectory: URL?
 
@@ -57,7 +58,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             else { alarm() }
         }
         panel.orderFrontRegardless()
-        tickTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in self?.tick() }
+        tickTimer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.tick() }
+        // Menu tracking and modal loops must not suspend deadline checks.
+        RunLoop.main.add(tickTimer!, forMode: .common)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(woke), name: NSWorkspace.didWakeNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(accessibilityChanged), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
@@ -125,8 +128,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
     func preview() {
         guard !isFocusing else { return }
-        dismiss(); alarm()
-        previewTimer = Timer.scheduledTimer(withTimeInterval: 8, repeats: false) { [weak self] _ in self?.dismiss() }
+        dismiss()
+        // Set the authoritative preview state before alarm() refreshes Preferences.
+        previewTimer = Timer(timeInterval: 8, repeats: false) { [weak self] _ in self?.dismiss() }
+        RunLoop.main.add(previewTimer!, forMode: .common)
+        alarm()
     }
     func applyPreset(_ seconds: Int) {
         guard !isFocusing else { return }; dismiss(); state.duration = seconds; tomato.setDuration(seconds); save(); show()

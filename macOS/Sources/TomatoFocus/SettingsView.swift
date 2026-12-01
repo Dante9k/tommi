@@ -7,7 +7,6 @@ struct SettingsView: View {
     @State private var completion: Bool
     @State private var effects: Bool
     @State private var haptics: Bool
-    @State private var previewing = false
     private let cream = Color(red: 0.96, green: 0.94, blue: 0.87)
     private let coral = Color(red: 1, green: 0.40, blue: 0.33)
     init(controller: AppController) {
@@ -60,10 +59,11 @@ struct SettingsView: View {
             .padding(18).frame(maxWidth: .infinity, alignment: .leading)
             .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 18))
             HStack {
-                Button(previewing ? localized("Stop preview", "停止预览") : localized("Try the reminder", "看看休息提醒")) {
-                    if previewing { controller.dismiss(); previewing = false }
-                    else { controller.preview(); previewing = true; DispatchQueue.main.asyncAfter(deadline: .now() + 8) { previewing = false } }
+                Button(controller.isPreviewing ? localized("Stop preview", "停止预览") : localized("Try the reminder", "看看休息提醒")) {
+                    if controller.isPreviewing { controller.dismiss() }
+                    else { controller.preview() }
                 }.buttonStyle(.plain).foregroundStyle(coral).disabled(controller.isFocusing)
+                    .accessibilityIdentifier("reminder-preview")
                 Spacer()
                 Text("macOS · \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                     .font(.system(size: 10)).opacity(0.35)

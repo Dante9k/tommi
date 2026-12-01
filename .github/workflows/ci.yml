@@ -16,7 +16,11 @@ concurrency:
 jobs:
   build-and-verify:
     name: Windows build and verification
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     defaults:
       run:
@@ -34,10 +38,12 @@ jobs:
         run: ./scripts/format-code.ps1 -Check
       - name: Check archive boundaries
         run: ./scripts/check-package.ps1
+      - name: Verify native desktop lifecycle and return rendering
+        run: ./scripts/verify-desktop.ps1
       - name: Upload installer and portable package
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: tomato-focus-win-x64
+          name: tomato-focus-win-x64-${{ matrix.runner }}
           path: |
             dist/*-Setup.exe
             dist/*.zip
@@ -48,7 +54,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: verification-evidence
+          name: verification-evidence-${{ matrix.runner }}
           path: |
             build/test-results.txt
             build/render-results.txt
@@ -57,5 +63,10 @@ jobs:
             build/hanging-storyboard.png
             build/installer-preview.png
             build/installer-results.txt
+            build/*smoke-results.txt
+            build/desktop-results.txt
+            build/*details.png
+            build/bite-storyboard.png
+            build/return-timing.txt
           if-no-files-found: warn
           retention-days: 7

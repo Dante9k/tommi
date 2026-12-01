@@ -119,6 +119,14 @@ namespace Tomato
             Phase = HangingPhase.Pulling;
         }
 
+        // Window creation and trajectory preparation are not animation time. The UI
+        // calls this once, when the prepared return gets its first composition frame.
+        public void StartReturnClock(double time)
+        {
+            if (Phase == HangingPhase.Returning)
+                started = time;
+        }
+
         public bool Pull(double x, double y)
         {
             if (Phase != HangingPhase.Pulling)

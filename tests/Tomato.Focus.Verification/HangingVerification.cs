@@ -49,6 +49,14 @@ namespace Tomato.Tests
             m.Advance(2);
             Require(m.Phase == HangingPhase.Hanging && m.Fruit == home && m.Angle == 0, "A short pull settles exactly and stops drawing");
             var normal = new Rect(180, 230, 220, 220);
+            m.Return(normal, 0);
+            m.StartReturnClock(20);
+            m.Advance(20);
+            Require(m.Fruit == normal && m.Branch == 0 && m.Contact == 0, "Slow window setup must not skip the return opening");
+            m.Advance(20 + m.ReachDuration);
+            Require(m.Branch == 1 && m.Contact == 1 && m.Fruit == normal, "Return timing starts at the first displayed frame");
+            m.Advance(20 + m.ReturnDuration);
+            Require(m.Phase == HangingPhase.Hanging && m.Fruit == home, "Delayed return still completes exactly");
             m.Return(normal, 10);
             m.Advance(10.22);
             Require(m.Fruit == normal && m.Branch > 0 && m.Branch < 1 && m.Editor == 1 && m.Opacity == 1, "Branch must reach the unchanged opaque editor before lifting");
@@ -772,9 +780,20 @@ namespace Tomato.Tests
                         if (frames.Count > 1)
                         {
                             double maximum = 0;
+                            var intervals = new System.Collections.Generic.List<double>();
+                            int longFrames = 0;
                             for (int i = 1; i < frames.Count; i++)
-                                maximum = Math.Max(maximum, frames[i] - frames[i - 1]);
+                            {
+                                double interval = frames[i] - frames[i - 1];
+                                intervals.Add(interval);
+                                maximum = Math.Max(maximum, interval);
+                                if (interval > 50)
+                                    longFrames++;
+                            }
+
+                            intervals.Sort();
                             lines.Add("Return frames=" + frames.Count + "; average interval=" + ((frames[frames.Count - 1] - frames[0]) / (frames.Count - 1)).ToString("F2") + " ms; maximum=" + maximum.ToString("F2") + " ms");
+                            lines.Add("p95=" + intervals[(int)Math.Ceiling(intervals.Count * .95) - 1].ToString("F2") + " ms; p99=" + intervals[(int)Math.Ceiling(intervals.Count * .99) - 1].ToString("F2") + " ms; intervals over 50 ms=" + longFrames + "; render tier=" + (RenderCapability.Tier >> 16));
                         }
 
                         File.WriteAllLines(Output("hanging-smoke-results.txt"), lines);

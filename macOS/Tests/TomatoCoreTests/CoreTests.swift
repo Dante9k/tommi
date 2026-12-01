@@ -22,6 +22,41 @@ final class CoreTests: XCTestCase {
         let offscreen = try JSONDecoder().decode(TimerState.self, from: Data("{\"x\":1e100,\"y\":-1e100}".utf8))
         XCTAssertNil(offscreen.x); XCTAssertNil(offscreen.y)
     }
+    func testSubsecondDeadlineSurvivesRepeatedRelaunches() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = StateStore(url: dir.appendingPathComponent("state.json"))
+        for seconds in [10000.9, 1796162400.123456, 1796162400.999999] {
+            let now = Date(timeIntervalSince1970: seconds)
+            var state = TimerState(); state.duration = 1; state.start(at: now)
+            let original = state.deadline!
+            for _ in 0..<10 {
+                try store.save(state); state = try store.load()
+                XCTAssertEqual(state.deadline!.timeIntervalSince(original), 0, accuracy: 0.000001)
+                XCTAssertEqual(state.remaining(at: now.addingTimeInterval(0.2)), 1)
+                XCTAssertEqual(state.remaining(at: now.addingTimeInterval(0.999)), 1)
+                XCTAssertEqual(state.remaining(at: now.addingTimeInterval(1.001)), 0)
+            }
+        }
+    }
+    func testLegacyDeadlineMigrationAndInvalidDate() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let store = StateStore(url: dir.appendingPathComponent("state.json"))
+        for (text, seconds) in [("1970-01-01T02:46:41Z", 10001.0), ("1970-01-01T02:46:41.900Z", 10001.9)] {
+            try Data("{\"duration\":60,\"deadline\":\"\(text)\",\"wheelSound\":false}".utf8).write(to: store.url)
+            let state = try store.load()
+            XCTAssertEqual(state.deadline!.timeIntervalSince1970, seconds, accuracy: 0.000001)
+            XCTAssertEqual(state.duration, 60); XCTAssertFalse(state.wheelSound)
+            try store.save(state)
+            XCTAssertEqual(try store.load(), state)
+        }
+        try Data("{\"deadline\":\"invalid\"}".utf8).write(to: store.url)
+        XCTAssertThrowsError(try store.load())
+        try Data("{\"deadline\":null}".utf8).write(to: store.url)
+        XCTAssertNil(try store.load().deadline)
+    }
     func testShakeRequiresThreeLargeReversals() {
         var s = ShakeDetector(); s.reset()
         XCTAssertFalse(s.move(x: 40, y: 2, time: 0))

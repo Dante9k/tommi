@@ -15,6 +15,8 @@ namespace Tomato
         readonly Action detach, complete, settings;
         Point down;
         bool grabbed, subscribed, closed, ownerClosing;
+        bool startReturnClock;
+        TimeSpan lastRenderingTime = TimeSpan.MinValue;
         HwndSource source;
         public HangingMotion Motion { get; private set; }
 
@@ -114,6 +116,8 @@ namespace Tomato
             SetInteractive(Motion.Phase == HangingPhase.Rebounding);
             if (!subscribed)
             {
+                startReturnClock = Motion.Phase == HangingPhase.Returning;
+                lastRenderingTime = TimeSpan.MinValue;
                 CompositionTarget.Rendering += OnFrame;
                 subscribed = true;
             }
@@ -129,7 +133,20 @@ namespace Tomato
 
         void OnFrame(object sender, EventArgs e)
         {
-            Motion.Advance(Now);
+            // WPF can raise Rendering more than once for a single composition time.
+            // Do not rebuild all geometry twice for the same displayed frame.
+            TimeSpan stamp = ((RenderingEventArgs)e).RenderingTime;
+            if (stamp == lastRenderingTime)
+                return;
+            lastRenderingTime = stamp;
+            double now = Now;
+            if (startReturnClock)
+            {
+                Motion.StartReturnClock(now);
+                startReturnClock = false;
+            }
+
+            Motion.Advance(now);
             surface.InvalidateVisual();
             if (!Motion.Animating)
             {
@@ -223,6 +240,8 @@ namespace Tomato
         readonly HangingMotion motion;
         readonly BitmapSource art, editor;
         readonly ImageBrush silhouette;
+        readonly VineProjection.Section[] sections = new VineProjection.Section[65];
+        readonly Vector[] ribbonNormals = new Vector[65];
         static readonly Pen bark = Pen("#36552C", 4.2);
         static readonly Pen green = Pen("#719A48", 2.7);
         static readonly Pen light = Pen("#B8D080", .7);
@@ -262,7 +281,6 @@ namespace Tomato
                 var tip = vine.Sample(t);
                 budTip = tip;
                 joinVisibility = motion.Contact * (1 - motion.Bud.Presence) * Math.Max(0, 1 - (tip.Center - stem).Length / (6 * motion.Fruit.Width / 220));
-                var sections = new VineProjection.Section[65];
                 Vector neck = tip.Tangent;
                 if (neck.Length > .0001)
                     neck.Normalize();
@@ -274,12 +292,16 @@ namespace Tomato
                     double u = Math.Max(0, (i / (double)(sections.Length - 1) - .7) / .3);
                     sections[i].Center -= neck * (u * u * (3 - 2 * u));
                     sections[i].Tangent -= neck * (6 * u * (1 - u) / Math.Max(.0001, t * .3));
+                    Vector normal = new Vector(-sections[i].Tangent.Y, sections[i].Tangent.X);
+                    if (normal.LengthSquared > .0001)
+                        normal.Normalize();
+                    ribbonNormals[i] = normal * (sections[i].Scale * sections[i].Width);
                 }
 
                 dc.PushOpacity(.55 + .45 * t);
-                dc.DrawGeometry(bark.Brush, null, VineRibbon(sections, 4.2, 0));
-                dc.DrawGeometry(green.Brush, null, VineRibbon(sections, 2.7, 0));
-                dc.DrawGeometry(light.Brush, null, VineRibbon(sections, .65, -.7));
+                dc.DrawGeometry(bark.Brush, null, VineRibbon(4.2, 0));
+                dc.DrawGeometry(green.Brush, null, VineRibbon(2.7, 0));
+                dc.DrawGeometry(light.Brush, null, VineRibbon(.65, -.7));
                 if (t < 1)
                 {
                     dc.DrawEllipse(bark.Brush, null, tip.Center, 2.1 * tip.Scale, 2.1 * tip.Scale);
@@ -387,32 +409,17 @@ namespace Tomato
             return drawing;
         }
 
-        static StreamGeometry VineRibbon(VineProjection.Section[] sections, double width, double offset)
+        StreamGeometry VineRibbon(double width, double offset)
         {
             int segments = sections.Length - 1;
-            var left = new Point[segments + 1];
-            var right = new Point[segments + 1];
-            for (int i = 0; i <= segments; i++)
-            {
-                var section = sections[i];
-                Point point = section.Center;
-                Vector tangent = section.Tangent;
-                Vector normal = new Vector(-tangent.Y, tangent.X);
-                if (normal.LengthSquared > .0001)
-                    normal.Normalize();
-                double scale = section.Scale * section.Width;
-                left[i] = point + normal * ((offset - width / 2) * scale);
-                right[i] = point + normal * ((offset + width / 2) * scale);
-            }
-
             var ribbon = new StreamGeometry();
             using (var path = ribbon.Open())
             {
-                path.BeginFigure(left[0], true, true);
+                path.BeginFigure(sections[0].Center + ribbonNormals[0] * (offset - width / 2), true, true);
                 for (int i = 1; i <= segments; i++)
-                    path.LineTo(left[i], true, false);
+                    path.LineTo(sections[i].Center + ribbonNormals[i] * (offset - width / 2), true, false);
                 for (int i = segments; i >= 0; i--)
-                    path.LineTo(right[i], true, false);
+                    path.LineTo(sections[i].Center + ribbonNormals[i] * (offset + width / 2), true, false);
             }
 
             ribbon.Freeze();

@@ -1,0 +1,74 @@
+import AppKit
+
+/// Regression checks use the same isolated state and fake login service as --verify-ui.
+enum StabilityVerification {
+    static func run(controller c: AppController, directory: URL) {
+        func require(_ condition: @autoclosure () -> Bool, _ message: String) {
+            if !condition() {
+                try? "FAIL: \(message)\n".write(to: directory.appendingPathComponent("stability-results.txt"), atomically: true, encoding: .utf8)
+                fputs("Stability verification failed: \(message)\n", stderr); exit(1)
+            }
+        }
+        func pump(_ seconds: Double, mode: RunLoop.Mode = .default) {
+            let until = Date().addingTimeInterval(seconds)
+            let keepAlive = Timer(timeInterval: 0.01, repeats: true) { _ in }
+            RunLoop.main.add(keepAlive, forMode: mode)
+            defer { keepAlive.invalidate() }
+            while Date() < until { RunLoop.main.run(mode: mode, before: until) }
+        }
+        func findPreview(_ element: Any) -> (any NSAccessibilityProtocol)? {
+            guard let accessible = element as? any NSAccessibilityProtocol else { return nil }
+            if accessible.accessibilityIdentifier() == "reminder-preview" { return accessible }
+            for child in accessible.accessibilityChildren() ?? [] {
+                if let found = findPreview(child) { return found }
+            }
+            return nil
+        }
+        func button() -> (any NSAccessibilityProtocol)? {
+            for window in NSApp.windows where window.styleMask.contains(.titled) {
+                window.contentView?.layoutSubtreeIfNeeded()
+                if let found = findPreview(window) { return found }
+            }
+            return nil
+        }
+        func checkButton(_ previewing: Bool) {
+            let title = previewing ? localized("Stop preview", "停止预览") : localized("Try the reminder", "看看休息提醒")
+            require(button()?.accessibilityLabel() == title, "Preview button label must match controller: \(title)")
+        }
+        c.state.wheelSound = false; c.state.completionSound = false
+        c.state.effectsSound = false; c.state.haptics = false
+        DispatchQueue.main.async {
+            c.applyPreset(1); c.start()
+            pump(0.6)
+            require(c.isFocusing, "Short focus starts")
+            // NSMenu uses this mode while tracking; the check must pass before returning
+            // to the default mode, otherwise the old scheduledTimer bug is hidden.
+            pump(0.8, mode: .eventTracking)
+            require(c.isAlarming && c.state.remaining() == 0, "Deadline fires during menu tracking")
+            require(!c.isPreviewing, "A real alarm is not a preview")
+            c.dismiss(); pump(0.6)
+            c.showSettings(); pump(0.2); checkButton(false)
+            require(button()?.accessibilityPerformPress() == true, "Start preview through Preferences")
+            pump(0.2)
+            require(c.isPreviewing && c.isAlarming, "Preview starts")
+            checkButton(true)
+            c.showSettings(); pump(0.2); checkButton(true)
+            require(button()?.accessibilityPerformPress() == true, "Stop preview through rebuilt Preferences")
+            pump(0.2)
+            require(!c.isPreviewing && !c.isAlarming && c.overlay == nil, "Stop preview removes reminder")
+            checkButton(false)
+            require(button()?.accessibilityPerformPress() == true, "Preview restarts")
+            pump(0.2); checkButton(true)
+            pump(8.1, mode: .eventTracking)
+            require(!c.isPreviewing && !c.isAlarming && c.overlay == nil, "Preview expires during menu tracking")
+            pump(0.2); checkButton(false)
+            c.preview(); c.applyPreset(90); pump(0.6)
+            require(!c.isPreviewing && c.state.duration == 90, "Preset dismisses preview")
+            c.start(); pump(0.6); c.preview()
+            require(c.isFocusing && !c.isPreviewing, "Preview cannot replace a running timer")
+            c.cancel()
+            try? "PASS: expiry during menu tracking; real Preferences preview start/stop/reopen/restart; preview auto-stop during menu tracking; preset dismissal; focus excludes preview\n".write(to: directory.appendingPathComponent("stability-results.txt"), atomically: true, encoding: .utf8)
+            NSApp.terminate(nil)
+        }
+    }
+}
