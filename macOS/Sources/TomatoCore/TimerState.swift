@@ -58,7 +58,11 @@ public final class StateStore {
             let value = try decoder.singleValueContainer()
             // New files retain subsecond precision; still accept the ISO dates saved
             // by earlier versions (and fractional ISO dates from migration tools).
-            if let seconds = try? value.decode(Double.self), seconds.isFinite {
+            if let seconds = try? value.decode(Double.self) {
+                guard seconds.isFinite, seconds >= Date.distantPast.timeIntervalSince1970,
+                      seconds <= Date.distantFuture.timeIntervalSince1970 else {
+                    throw DecodingError.dataCorruptedError(in: value, debugDescription: "Deadline is out of range")
+                }
                 return Date(timeIntervalSince1970: seconds)
             }
             let text = try value.decode(String.self)

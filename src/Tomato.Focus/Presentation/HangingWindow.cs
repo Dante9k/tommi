@@ -242,6 +242,7 @@ namespace Tomato
         readonly ImageBrush silhouette;
         readonly VineProjection.Section[] sections = new VineProjection.Section[65];
         readonly Vector[] ribbonNormals = new Vector[65];
+        readonly VineBud bud = new VineBud();
         static readonly Pen bark = Pen("#36552C", 4.2);
         static readonly Pen green = Pen("#719A48", 2.7);
         static readonly Pen light = Pen("#B8D080", .7);
@@ -253,6 +254,9 @@ namespace Tomato
         static readonly Brush turnShade = TurnShade();
         static readonly DrawingGroup stemJoin = StemJoinDrawing();
         public Point Origin { get; set; }
+        public int RenderCount { get; private set; }
+        public double RenderMilliseconds { get; private set; }
+        public double MaxRenderMilliseconds { get; private set; }
 
         public HangingSurface(HangingMotion motion, BitmapSource art, BitmapSource editor)
         {
@@ -269,6 +273,7 @@ namespace Tomato
 
         protected override void OnRender(DrawingContext dc)
         {
+            long began = Stopwatch.GetTimestamp();
             dc.PushTransform(new TranslateTransform(-Origin.X, -Origin.Y));
             dc.PushOpacity(motion.Opacity);
             Point root = motion.Root, stem = motion.Stem;
@@ -311,7 +316,7 @@ namespace Tomato
                 DrawBranchLeaf(dc, vine, .42, t, -18, .82);
                 DrawBranchLeaf(dc, vine, .70, t, 194, .56);
                 dc.Pop();
-                VineBud.Draw(dc, tip, motion.Bud, false);
+                bud.Draw(dc, tip, motion.Bud, false);
             }
 
             dc.PushTransform(new RotateTransform(motion.Angle, stem.X, stem.Y));
@@ -354,9 +359,13 @@ namespace Tomato
             dc.Pop();
             dc.Pop();
             if (motion.Branch > 0)
-                VineBud.Draw(dc, budTip, motion.Bud, true);
+                bud.Draw(dc, budTip, motion.Bud, true);
             dc.Pop();
             dc.Pop();
+            double elapsed = (Stopwatch.GetTimestamp() - began) * 1000.0 / Stopwatch.Frequency;
+            RenderCount++;
+            RenderMilliseconds += elapsed;
+            MaxRenderMilliseconds = Math.Max(MaxRenderMilliseconds, elapsed);
         }
 
         static Brush TurnShade()

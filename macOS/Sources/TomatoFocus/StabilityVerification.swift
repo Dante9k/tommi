@@ -21,19 +21,32 @@ enum StabilityVerification {
         func attribute(_ element: NSObject, _ key: String) -> Any? {
             element.responds(to: NSSelectorFromString(key)) ? element.value(forKey: key) : nil
         }
-        func findPreview(_ element: Any) -> NSObject? {
+        func findPreview(_ element: Any, visited: inout Set<ObjectIdentifier>, descriptions: inout [String]) -> NSObject? {
             guard let accessible = element as? NSObject else { return nil }
+            guard visited.insert(ObjectIdentifier(accessible)).inserted else { return nil }
+            descriptions.append("\(type(of: accessible)): id=\(String(describing: attribute(accessible, "accessibilityIdentifier"))), title=\(String(describing: attribute(accessible, "accessibilityTitle"))), label=\(String(describing: attribute(accessible, "accessibilityLabel")))")
             if attribute(accessible, "accessibilityIdentifier") as? String == "reminder-preview" { return accessible }
             for child in attribute(accessible, "accessibilityChildren") as? [Any] ?? [] {
-                if let found = findPreview(child) { return found }
+                if let found = findPreview(child, visited: &visited, descriptions: &descriptions) { return found }
+            }
+            // Older AppKit/SwiftUI versions do not expose a hosting view through
+            // the window's accessibility children until an external AX client connects.
+            if let window = accessible as? NSWindow, let view = window.contentView,
+               let found = findPreview(view, visited: &visited, descriptions: &descriptions) { return found }
+            if let view = accessible as? NSView {
+                for child in view.subviews {
+                    if let found = findPreview(child, visited: &visited, descriptions: &descriptions) { return found }
+                }
             }
             return nil
         }
         func button() -> NSObject? {
+            var visited = Set<ObjectIdentifier>(), descriptions: [String] = []
             for window in NSApp.windows where window.styleMask.contains(.titled) {
                 window.contentView?.layoutSubtreeIfNeeded()
-                if let found = findPreview(window) { return found }
+                if let found = findPreview(window, visited: &visited, descriptions: &descriptions) { return found }
             }
+            fputs("Preferences accessibility tree:\n\(descriptions.joined(separator: "\n"))\n", stderr)
             return nil
         }
         func press() -> Bool {

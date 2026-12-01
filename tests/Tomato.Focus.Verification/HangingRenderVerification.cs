@@ -90,6 +90,18 @@ namespace Tomato.Tests
 
                             intervals.Sort();
                             lines.Add("PASS cycle=" + cycle + "; frames=" + frames.Count + "; first-frame=" + firstFrame.ToString("F2") + " ms; average=" + ((frames[frames.Count - 1] - frames[0]) / (frames.Count - 1)).ToString("F2") + " ms; p95=" + intervals[(int)Math.Ceiling(intervals.Count * .95) - 1].ToString("F2") + " ms; maximum=" + intervals[intervals.Count - 1].ToString("F2") + " ms; over-50ms=" + longFrames + "; gen0=" + (GC.CollectionCount(0) - collections));
+                            // Optional counters keep this same harness compilable against
+                            // the unmodified baseline, which predates render diagnostics.
+                            var surface = window.Content;
+                            var count = surface.GetType().GetProperty("RenderCount");
+                            if (count != null)
+                            {
+                                int renders = (int)count.GetValue(surface, null);
+                                double total = (double)surface.GetType().GetProperty("RenderMilliseconds").GetValue(surface, null);
+                                double peak = (double)surface.GetType().GetProperty("MaxRenderMilliseconds").GetValue(surface, null);
+                                lines.Add("Application drawing CPU: average=" + (total / Math.Max(1, renders)).ToString("F3") + " ms; maximum=" + peak.ToString("F3") + " ms; excludes compositor/display time");
+                            }
+
                             window.CloseForOwner();
                             window = null;
                             CompositionTarget.Rendering -= sample;

@@ -5,7 +5,7 @@ using System.Windows.Media;
 namespace Tomato
 {
     // Vector artwork allows the jaws and cheeks to change shape instead of swapping sprites.
-    public static class VineBud
+    public sealed class VineBud
     {
         static readonly Brush skin = Skin();
         static readonly Brush dark = Art.Brush("#284A23");
@@ -18,7 +18,20 @@ namespace Tomato
         static readonly Geometry head = Shape("M -5,-48 C -17,-47 -22,-38 -21,-27 C -23,-14 -18,5 -11,9 C -5,12 6,12 12,8 C 21,1 23,-15 20,-29 C 20,-41 13,-47 5,-48 Z");
         static readonly Geometry leftEye = Shape("M -16,-31 Q -9,-30 -3,-26 L -4,-21 Q -11,-17 -15,-23 Z");
         static readonly Geometry rightEye = Shape("M 16,-31 Q 9,-30 3,-26 L 4,-21 Q 11,-17 15,-23 Z");
-        public static void Draw(DrawingContext dc, VineProjection.Section tip, BudBite pose, bool front)
+        double mouthOpening = double.NaN;
+        StreamGeometry jaw, seam;
+
+        // Initialize frozen artwork before a surface starts its animation clock.
+        static VineBud()
+        {
+        }
+
+        public VineBud()
+        {
+            PrepareMouth(0);
+        }
+
+        public void Draw(DrawingContext dc, VineProjection.Section tip, BudBite pose, bool front)
         {
             if (pose.Presence <= .0001)
                 return;
@@ -54,27 +67,8 @@ namespace Tomato
             else
             {
                 // Only the near jaw covers the stem: the fruit is visibly inside the bite.
-                double edge = -.8 + opening * 8.8;
-                var jaw = new StreamGeometry();
-                using (var path = jaw.Open())
-                {
-                    path.BeginFigure(new Point(-15.5, -4), true, true);
-                    path.BezierTo(new Point(-11, edge + 1), new Point(-7, edge + 2), new Point(0, edge + 2), true, false);
-                    path.BezierTo(new Point(7, edge + 2), new Point(11, edge + 1), new Point(15.5, -4), true, false);
-                    path.BezierTo(new Point(17, 8), new Point(9, 13), new Point(0, 13), true, false);
-                    path.BezierTo(new Point(-9, 13), new Point(-17, 8), new Point(-15.5, -4), true, false);
-                }
-
-                jaw.Freeze();
+                PrepareMouth(opening);
                 dc.DrawGeometry(skin, null, jaw);
-                var seam = new StreamGeometry();
-                using (var path = seam.Open())
-                {
-                    path.BeginFigure(new Point(-13, edge - .5), false, false);
-                    path.QuadraticBezierTo(new Point(0, edge + 4), new Point(13, edge - .5), true, false);
-                }
-
-                seam.Freeze();
                 dc.PushOpacity(1 - pose.Merge);
                 dc.DrawGeometry(null, lipEdge, seam);
                 dc.Pop();
@@ -84,6 +78,35 @@ namespace Tomato
             dc.Pop();
             dc.Pop();
             dc.Pop();
+        }
+
+        void PrepareMouth(double opening)
+        {
+            // Holding and merging change transforms/opacity, not the mouth outline.
+            // Cache the exact pose; no quantization or change to the artwork.
+            if (opening == mouthOpening)
+                return;
+            mouthOpening = opening;
+            double edge = -.8 + opening * 8.8;
+            jaw = new StreamGeometry();
+            using (var path = jaw.Open())
+            {
+                path.BeginFigure(new Point(-15.5, -4), true, true);
+                path.BezierTo(new Point(-11, edge + 1), new Point(-7, edge + 2), new Point(0, edge + 2), true, false);
+                path.BezierTo(new Point(7, edge + 2), new Point(11, edge + 1), new Point(15.5, -4), true, false);
+                path.BezierTo(new Point(17, 8), new Point(9, 13), new Point(0, 13), true, false);
+                path.BezierTo(new Point(-9, 13), new Point(-17, 8), new Point(-15.5, -4), true, false);
+            }
+
+            jaw.Freeze();
+            seam = new StreamGeometry();
+            using (var path = seam.Open())
+            {
+                path.BeginFigure(new Point(-13, edge - .5), false, false);
+                path.QuadraticBezierTo(new Point(0, edge + 4), new Point(13, edge - .5), true, false);
+            }
+
+            seam.Freeze();
         }
 
         static Geometry Shape(string path)

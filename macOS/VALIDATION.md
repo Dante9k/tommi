@@ -2,6 +2,12 @@
 
 The Mac edition shares the existing tomato artwork, vector numeral paths, detent synthesis design, landing samples, and shake thresholds with the Windows edition. The operating-system integration is a separate Swift implementation.
 
+## 1.1.19 stability regressions
+
+Local Apple Silicon testing passes 13 domain/login tests, including fractional deadlines across ten save/load cycles, legacy ISO dates and invalid deadline rejection. The isolated native stability run checks expiry before leaving menu-tracking mode, actual Preferences preview start/stop, reopening Preferences during playback, restarting/automatic expiry, preset dismissal and exclusion during focus. It never changes real login items or daily timer state.
+
+`build-macos.sh` runs these regressions in addition to the existing drag, rendering, restore, signature and package checks. CI exercises macOS 15 on Apple Silicon and Intel. Check [PR #19](https://github.com/Dante9k/tommi/pull/19) for the result on the current revision; CI coverage does not certify every macOS version or physical device.
+
 ## Automated coverage
 
 - Drag-dismissal regression: 25 alternating pointer updates during the 250 → 220-point resize, with additional samples between updates to detect animation snap-back. Checks that the first movement is retained, projectiles stop, the overlay disappears, the editor returns and the final upper-right position is persisted. The widget uses transparent layer-backed drawing with resize invalidation; captures include the post-drag editor.

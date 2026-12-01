@@ -54,6 +54,8 @@ final class CoreTests: XCTestCase {
         }
         try Data("{\"deadline\":\"invalid\"}".utf8).write(to: store.url)
         XCTAssertThrowsError(try store.load())
+        try Data("{\"deadline\":1e300}".utf8).write(to: store.url)
+        XCTAssertThrowsError(try store.load())
         try Data("{\"deadline\":null}".utf8).write(to: store.url)
         XCTAssertNil(try store.load().deadline)
     }
