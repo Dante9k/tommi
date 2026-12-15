@@ -4,7 +4,7 @@ The idle-return animation starts its clock at the first composition frame, so wi
 
 Native regressions include rendering, focus, preferences, language switching, mouse capture/pickup with system animations disabled, and the inactivity deadline. Three real animation runs are measured against the PR base on the same Windows runner; see [validation notes](VALIDATION.md) for results and remaining device coverage.
 
-Build `Tommi-1.1.31-Setup.exe` or the portable ZIP. Quit the old app before upgrading. Windows 10/11 x64 and .NET Framework 4.8; installer and application remain unsigned. macOS has separate 1.1.19 fixes. This preview has not been released or deployed to the website.
+Build `Tommi-1.1.31-Setup.exe` or the portable ZIP. Quit the old app before upgrading. Windows 10/11 x64 and .NET Framework 4.8; installer and application remain unsigned. macOS 1.1.20 aligns the hanging interaction and in-app language choices; see [platform parity](PLATFORM-PARITY.md). This preview has not been released or deployed to the website.
 
 ## 简体中文
 
@@ -12,4 +12,4 @@ Build `Tommi-1.1.31-Setup.exe` or the portable ZIP. Quit the old app before upgr
 
 验证包含渲染、专注、设置、语言切换、关闭系统动画时的真实鼠标摘取和一分钟闲置期限。同一 Windows 测试机执行三轮动画并对照原版，结果与设备边界见[验证记录](VALIDATION.md)。
 
-构建 `Tommi-1.1.31-Setup.exe` 或便携 ZIP，升级前正常退出旧版。支持 Windows 10/11 x64、.NET Framework 4.8；程序和安装器尚未签名。Mac 独立升级为 1.1.19。本预览版尚未发布或部署到官网。
+构建 `Tommi-1.1.31-Setup.exe` 或便携 ZIP，升级前正常退出旧版。支持 Windows 10/11 x64、.NET Framework 4.8；程序和安装器尚未签名。Mac 1.1.20 对齐枝条交互与应用内语言切换，详见[双端功能对照](PLATFORM-PARITY.md)。本预览版尚未发布或部署到官网。

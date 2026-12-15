@@ -1,0 +1,6 @@
+name,x,y,width,height,screenX,screenY,screenWidth,screenHeight
+center,550,300,220,220,0,0,1440,900
+bottom,1080,670,220,220,0,0,1440,900
+left-display,-1400,350,220,220,-1920,0,1920,1080
+upper-display,400,-950,220,220,0,-1080,1920,1080
+small-display,10,500,220,220,0,0,1024,768

@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-**Local preview 1.1.31 (unpublished):** fixes idle-return startup timing and reduces per-frame drawing allocations. Includes the 1.1.30 stem-biting bud. Build with `./package.ps1` for `dist/Tommi-1.1.31-Setup.exe`. Public downloads remain at 1.1.23. Native animation measurements and device limits are recorded in [validation notes](docs/VALIDATION.md).
+**Local preview Windows 1.1.31 / macOS 1.1.20 (unpublished):** fixes idle-return startup timing and reduces per-frame drawing allocations. Includes the 1.1.30 stem-biting bud. Build with `./package.ps1` for `dist/Tommi-1.1.31-Setup.exe`. Mac 1.1.20 adds matching hanging interactions and in-app language selection; see [platform parity](docs/PLATFORM-PARITY.md). Public downloads remain at Windows 1.1.23 / macOS 1.1.18. Native animation measurements and device limits are recorded in [validation notes](docs/VALIDATION.md).
 
 [![Windows quality](https://github.com/Dante9k/tommi/actions/workflows/ci.yml/badge.svg)](https://github.com/Dante9k/tommi/actions/workflows/ci.yml)
 

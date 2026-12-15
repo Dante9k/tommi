@@ -1,0 +1,50 @@
+name: Platform behavior parity
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Sample the native Windows model
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/parity/export-windows.ps1
+      - name: Sample the native Mac model
+        if: runner.os == 'macOS'
+        run: swift run --package-path macOS --scratch-path build/parity-swift ParityProbe tests/platform-parity.csv build/parity/macos.csv
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: behavior-${{ runner.os }}
+          path: build/parity/*.csv
+          if-no-files-found: error
+  compare:
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: behavior-*
+          path: build/parity
+          merge-multiple: true
+      - name: Require matching motion, projection and input transitions
+        run: python3 scripts/parity/compare.py build/parity

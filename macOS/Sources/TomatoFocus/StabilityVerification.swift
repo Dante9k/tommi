@@ -10,7 +10,14 @@ enum StabilityVerification {
                 fputs("Stability verification failed: \(message)\n", stderr); exit(1)
             }
         }
-        func pump(_ seconds: Double, mode: RunLoop.Mode = .default) {
+        func pump(_ seconds: Double, mode: RunLoop.Mode = .default) async {
+            if mode == .default {
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                return
+            }
+            pumpTracking(seconds, mode: mode)
+        }
+        func pumpTracking(_ seconds: Double, mode: RunLoop.Mode) {
             let until = Date().addingTimeInterval(seconds)
             let keepAlive = Timer(timeInterval: 0.01, repeats: true) { _ in }
             RunLoop.main.add(keepAlive, forMode: mode)
@@ -63,7 +70,7 @@ enum StabilityVerification {
             guard let element = button() else { return false }
             return (element as AnyObject).accessibilityPerformPress?() ?? false
         }
-        func checkButton(_ previewing: Bool) {
+        @MainActor func checkButton(_ previewing: Bool) async {
             let title = previewing ? localized("Stop preview", "停止预览") : localized("Try the reminder", "看看休息提醒")
             guard let view = host() else { require(false, "Hosted Preferences view"); return }
             require(view.rootView.previewTitle == title, "Rebuilt Preferences binds the current preview title")
@@ -73,47 +80,44 @@ enum StabilityVerification {
                 require(actual == title, "Preview button must show \(title); actual: \(actual ?? "missing button/title")")
             }
             if captured.insert(previewing).inserted {
-                view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
-                guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { require(false, "Preferences bitmap"); return }
-                view.cacheDisplay(in: view.bounds, to: bitmap)
-                guard let data = bitmap.representation(using: .png, properties: [:]) else { require(false, "Preferences PNG"); return }
-                require(data.count > 3000, "Preferences must render")
-                do { try data.write(to: directory.appendingPathComponent(previewing ? "preview-active.png" : "preview-ready.png")) }
+                guard let captured = await VerificationCapture.capture(for: view) else { require(false, "Nonempty Preferences capture"); return }
+                print("Preferences capture: \(captured.method)")
+                do { try captured.png.write(to: directory.appendingPathComponent(previewing ? "preview-active.png" : "preview-ready.png")) }
                 catch { require(false, "Preferences capture") }
             }
         }
         c.state.wheelSound = false; c.state.completionSound = false
         c.state.effectsSound = false; c.state.haptics = false
-        DispatchQueue.main.async {
+        Task { @MainActor in
             c.applyPreset(1); c.start()
-            pump(0.6)
+            await pump(0.6)
             require(c.isFocusing, "Short focus starts")
             // NSMenu uses this mode while tracking; the check must pass before returning
             // to the default mode, otherwise the old scheduledTimer bug is hidden.
-            pump(0.8, mode: .eventTracking)
+            await pump(0.8, mode: .eventTracking)
             require(c.isAlarming && c.state.remaining() == 0, "Deadline fires during menu tracking")
             require(!c.isPreviewing, "A real alarm is not a preview")
-            c.dismiss(); pump(0.6)
-            c.showSettings(); pump(0.2)
+            c.dismiss(); await pump(0.6)
+            c.showSettings(); await pump(0.2)
             useAccessibility = button() != nil
-            checkButton(false)
+            await checkButton(false)
             require(press(), "Start preview through Preferences")
-            pump(0.2)
+            await pump(0.2)
             require(c.isPreviewing && c.isAlarming, "Preview starts")
-            checkButton(true)
-            c.showSettings(); pump(0.2); checkButton(true)
+            await checkButton(true)
+            c.showSettings(); await pump(0.2); await checkButton(true)
             require(press(), "Stop preview through rebuilt Preferences")
-            pump(0.2)
+            await pump(0.2)
             require(!c.isPreviewing && !c.isAlarming && c.overlay == nil, "Stop preview removes reminder")
-            checkButton(false)
+            await checkButton(false)
             require(press(), "Preview restarts")
-            pump(0.2); checkButton(true)
-            pump(8.1, mode: .eventTracking)
+            await pump(0.2); await checkButton(true)
+            await pump(8.1, mode: .eventTracking)
             require(!c.isPreviewing && !c.isAlarming && c.overlay == nil, "Preview expires during menu tracking")
-            pump(0.2); checkButton(false)
-            c.preview(); c.applyPreset(90); pump(0.6)
+            await pump(0.2); await checkButton(false)
+            c.preview(); c.applyPreset(90); await pump(0.6)
             require(!c.isPreviewing && c.state.duration == 90, "Preset dismisses preview")
-            c.start(); pump(0.6); c.preview()
+            c.start(); await pump(0.6); c.preview()
             require(c.isFocusing && !c.isPreviewing, "Preview cannot replace a running timer")
             c.cancel()
             let result = "PASS: expiry during menu tracking; hosted Preferences preview start/stop/reopen/restart and rendered captures; preview auto-stop during menu tracking; preset dismissal; focus excludes preview. Button driver: \(useAccessibility ? "accessibility press and label" : "hosted Button action/title; no external AX client").\n"

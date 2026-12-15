@@ -6,6 +6,7 @@ final class TimeWheel: NSView {
     var changed: (() -> Void)?
     var detent: (() -> Void)?
     var start: (() -> Void)?
+    private(set) var isDragging = false
     private var timer: Timer?, settle: Timer?
     private var lastY = 0.0, lastTime = 0.0, dragVelocity = 0.0, downY = 0.0
     private var typed = "", typeTime = 0.0
@@ -20,7 +21,7 @@ final class TimeWheel: NSView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
     func set(_ value: Int) { stop(); model.set(value); update(feedback: false) }
-    func stop() { timer?.invalidate(); timer = nil; settle?.invalidate(); settle = nil; model.stop() }
+    func stop() { isDragging = false; timer?.invalidate(); timer = nil; settle?.invalidate(); settle = nil; model.stop() }
     private func update(feedback: Bool) {
         needsDisplay = true; superview?.needsDisplay = true; setAccessibilityValue(model.value)
         if feedback { detent?(); changed?() }
@@ -57,7 +58,7 @@ final class TimeWheel: NSView {
         settle = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: false) { [weak self] _ in self?.animate() }
     }
     override func mouseDown(with event: NSEvent) {
-        stop(); window?.makeFirstResponder(self)
+        stop(); isDragging = true; window?.makeFirstResponder(self)
         lastY = convert(event.locationInWindow, from: nil).y; downY = lastY; lastTime = event.timestamp; dragVelocity = 0
     }
     override func mouseDragged(with event: NSEvent) {
@@ -69,6 +70,7 @@ final class TimeWheel: NSView {
         update(feedback: steps != 0)
     }
     override func mouseUp(with event: NSEvent) {
+        isDragging = false
         let y = convert(event.locationInWindow, from: nil).y
         if abs(y - downY) < 3 {
             let direction = y < 31 ? -1 : y > 61 ? 1 : 0

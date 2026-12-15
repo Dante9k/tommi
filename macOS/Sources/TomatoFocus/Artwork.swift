@@ -84,5 +84,5 @@ enum Artwork {
 }
 
 func localized(_ english: String, _ chinese: String) -> String {
-    Locale.preferredLanguages.first?.hasPrefix("zh") == true ? chinese : english
+    AppLocalization.language.text(english, chinese, preferredLanguages: Locale.preferredLanguages)
 }

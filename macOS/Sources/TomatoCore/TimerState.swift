@@ -11,6 +11,7 @@ public struct TimerState: Codable, Equatable {
     public var haptics = true
     public var launchAtLogin = true
     public var loginItemInitialized = false
+    public var language: AppLanguage = .system
     public init() {}
 
     public func remaining(at now: Date = Date()) -> Int {
@@ -28,7 +29,7 @@ public struct TimerState: Codable, Equatable {
     // Missing fields keep their defaults so later versions can extend this file safely.
     enum CodingKeys: String, CodingKey {
         case duration, deadline, x, y, wheelSound, completionSound, effectsSound, haptics
-        case launchAtLogin, loginItemInitialized
+        case launchAtLogin, loginItemInitialized, language
     }
     public init(from decoder: Decoder) throws {
         self.init()
@@ -45,6 +46,7 @@ public struct TimerState: Codable, Equatable {
         haptics = try c.decodeIfPresent(Bool.self, forKey: .haptics) ?? haptics
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? launchAtLogin
         loginItemInitialized = try c.decodeIfPresent(Bool.self, forKey: .loginItemInitialized) ?? loginItemInitialized
+        language = try c.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
     }
 }
 

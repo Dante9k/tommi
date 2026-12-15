@@ -5,6 +5,7 @@ cd "$ROOT"
 VERSION="$(tr -d '\r\n' < macOS/VERSION)"
 BUILD="$ROOT/build/macos"
 DIST="$ROOT/dist"
+VERIFY="$BUILD/verification/$(date -u +%Y%m%dT%H%M%SZ)-$$"
 APP="$BUILD/Tommi.app"
 CONTENTS="$APP/Contents"
 mkdir -p "$BUILD" "$DIST"
@@ -50,9 +51,10 @@ plutil -lint "$CONTENTS/Info.plist"
 codesign --force --sign - --timestamp=none "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 lipo "$CONTENTS/MacOS/Tommi" -verify_arch arm64 x86_64
-"$CONTENTS/MacOS/Tommi" --verify-ui "$BUILD/verification"
-"$CONTENTS/MacOS/Tommi" --verify-ui "$BUILD/verification/stability" --verify-stability
-python3 - "$BUILD/verification" <<'PY'
+"$CONTENTS/MacOS/Tommi" --verify-ui "$VERIFY"
+"$CONTENTS/MacOS/Tommi" --verify-ui "$VERIFY/stability" --verify-stability
+"$CONTENTS/MacOS/Tommi" --verify-ui "$VERIFY/parity" --verify-parity
+python3 - "$VERIFY" <<'PY'
 import datetime
 import json
 import pathlib
@@ -63,10 +65,10 @@ for name, seconds in [("resume", 30), ("overdue", -30)]:
     deadline = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
     (directory / "state.json").write_text(json.dumps({"duration": 1500, "deadline": deadline, "x": 100, "y": 200, "completionSound": False, "effectsSound": False, "haptics": False}))
 PY
-"$CONTENTS/MacOS/Tommi" --verify-ui "$BUILD/verification/resume"
-"$CONTENTS/MacOS/Tommi" --verify-ui "$BUILD/verification/overdue"
+"$CONTENTS/MacOS/Tommi" --verify-ui "$VERIFY/resume"
+"$CONTENTS/MacOS/Tommi" --verify-ui "$VERIFY/overdue"
 if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
-    "$CONTENTS/MacOS/Tommi" --verify-ui "$BUILD/verification/login-service" --verify-login-service
+    "$CONTENTS/MacOS/Tommi" --verify-ui "$VERIFY/login-service" --verify-login-service
 fi
 # Rebuilding must not silently ship unexpected resources from an older build.
 python3 scripts/check-macos-package.py "$APP" "$VERSION"
