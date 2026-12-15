@@ -8,6 +8,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private(set) var loginItem: LoginItemController!
     private(set) var panel: TomatoPanel!
     private(set) var tomato: TomatoView!
+    private(set) var idle: IdleController!
+    private(set) var menuIsTracking = false
+    var settingsVisible: Bool { settings?.isVisible == true }
     private var status: NSStatusItem!
     private var store: StateStore!
     private var tickTimer: Timer?, appearanceTimer: Timer?, saveTimer: Timer?, previewTimer: Timer?
@@ -31,6 +34,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             catch { showError(localized("Saved settings could not be read or backed up. The app will close to preserve them.", "无法读取或备份设置。程序将退出以保留原文件。")); NSApp.terminate(nil); return }
             showError(localized("Saved settings were unreadable. A backup has been kept beside the settings file.", "设置文件无法读取，已在原目录保留备份。"))
         }
+        AppLocalization.language = state.language
         loginItem = LoginItemController(service: verificationDirectory == nil ? MacLoginItemService() : VerificationLoginItemService())
         loginItem.initialize(state: &state)
         save()
@@ -58,6 +62,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             else { alarm() }
         }
         panel.orderFrontRegardless()
+        idle = IdleController(controller: self)
+        if state.deadline == nil { idle.park(animate: false) }
         tickTimer = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in self?.tick() }
         // Menu tracking and modal loops must not suspend deadline checks.
         RunLoop.main.add(tickTimer!, forMode: .common)
@@ -71,13 +77,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     func applicationWillTerminate(_ notification: Notification) {
         saveTimer?.invalidate(); tickTimer?.invalidate(); appearanceTimer?.invalidate(); previewTimer?.invalidate()
         overlay?.stop(); feedback.stop(); savePosition()
+        idle?.disposeWindow()
     }
     @objc private func woke() { tick() }
     @objc private func accessibilityChanged() {
+        if idle?.isHanging == true { idle.displayChanged(); return }
         animate(focus: isFocusing, immediate: true)
         tomato.wheels.forEach { $0.stop() }
     }
-    @objc private func screensChanged() { ensureVisible(); if isAlarming { overlay?.stop(); makeOverlay() } }
+    @objc private func screensChanged() { ensureVisible(); idle?.displayChanged(); if settingsVisible { refreshSettings() }; if isAlarming { overlay?.stop(); makeOverlay() } }
     private func tick() {
         if isFocusing {
             let remaining = state.remaining()
@@ -88,14 +96,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             if remaining == 0 { alarm() }
         }
         status?.button?.toolTip = isFocusing ? localized("Remaining: ", "剩余：") + timeText(state.remaining()) : "朱果 · Tommi"
+        idle?.check()
     }
     func edited() {
+        idle?.touch()
         guard !isFocusing && !isAlarming else { return }
         state.duration = max(1, tomato.duration)
         saveTimer?.invalidate(); saveTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self] _ in self?.save() }
     }
     @objc func start() {
         guard !isFocusing && !isAlarming && !isAnimating else { return }
+        idle?.reveal()
+        guard tomato.duration > 0 else { tomato.showDurationHint(); return }
         tomato.wheels.forEach { $0.stop() }; state.duration = max(1, tomato.duration)
         state.start(); tomato.remaining = state.duration; savePosition()
         tomato.setMode(focus: true, alarm: false); feedback.stop(); animate(focus: true); refreshSettings()
@@ -103,10 +115,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     @objc func cancel() {
         guard isFocusing else { return }
         state.cancel(); feedback.stop(); tomato.setDuration(state.duration)
-        tomato.setMode(focus: false, alarm: false); animate(focus: false); save(); refreshSettings()
+        tomato.setMode(focus: false, alarm: false); animate(focus: false); save(); refreshSettings(); idle?.touch()
     }
     func alarm() {
         guard !isAlarming else { return }
+        idle?.reveal()
         isAlarming = true; tomato.setMode(focus: false, alarm: true)
         animate(focus: false); panel.orderFrontRegardless(); makeOverlay()
         if state.completionSound { feedback.complete() }
@@ -117,7 +130,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         overlay = ThrowOverlay(screen: screen, feedback: feedback, origin: { [weak self] in
             guard let self else { return .zero }
             // The stem follows the widget throughout its expansion animation.
-            return NSPoint(x: self.panel.frame.minX + self.panel.frame.width * 0.51, y: self.panel.frame.maxY - self.panel.frame.height * 0.23)
+            return NSPoint(x: self.panel.frame.minX + self.panel.frame.width * TomatoAttachment.x, y: self.panel.frame.maxY - self.panel.frame.height * TomatoAttachment.y)
         }, sound: { [weak self] in self?.state.effectsSound ?? false })
     }
     @objc func dismiss() {
@@ -125,6 +138,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         previewTimer?.invalidate(); previewTimer = nil; overlay?.stop(); overlay = nil; feedback.stop()
         isAlarming = false; state.cancel(); tomato.setDuration(state.duration)
         tomato.setMode(focus: false, alarm: false); animate(focus: false); save(); refreshSettings()
+        idle?.touch()
     }
     func preview() {
         guard !isFocusing else { return }
@@ -135,10 +149,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         alarm()
     }
     func applyPreset(_ seconds: Int) {
-        guard !isFocusing else { return }; dismiss(); state.duration = seconds; tomato.setDuration(seconds); save(); show()
+        guard !isFocusing else { return }; idle?.reveal(); dismiss(); state.duration = seconds; tomato.setDuration(seconds); save(); show()
     }
-    @objc func show() { tomato.resetGesture(); ensureVisible(); panel.orderFrontRegardless() }
-    @objc func hide() { tomato.resetGesture(); panel.orderOut(nil) }
+    @objc func show() {
+        if idle?.isHanging == true { idle.detach(); return }
+        tomato.resetGesture(); ensureVisible(); panel.orderFrontRegardless(); idle?.touch()
+    }
+    @objc func hide() { tomato.resetGesture(); idle?.disposeWindow(); panel.orderOut(nil); idle?.touch() }
     @objc func quit() { NSApp.terminate(nil) }
     func move(by delta: NSPoint) {
         // Dragging and resizing share one anchor. The next animation frame must not
@@ -149,14 +166,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         panel.setFrameOrigin(NSPoint(x: panel.frame.minX + delta.x, y: panel.frame.minY + delta.y))
     }
     @objc func showSettings() {
+        idle?.touch()
         tomato.resetGesture()
         loginItem.refresh()
         if settings == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 476, height: 630), styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 630), styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = localized("Tommi · Preferences", "朱果 · 偏好设置")
             window.titlebarAppearsTransparent = true; window.titleVisibility = .hidden
             window.isReleasedWhenClosed = false; window.backgroundColor = NSColor(calibratedRed: 0.08, green: 0.16, blue: 0.14, alpha: 1)
-            window.center(); settings = window
+            window.center(); window.delegate = self; settings = window
         }
         refreshSettings(); NSApp.activate(ignoringOtherApps: true); settings?.makeKeyAndOrderFront(nil)
     }
@@ -164,14 +182,35 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         loginItem.setEnabled(enabled, state: &state)
         save()
     }
+    func setLanguage(_ language: AppLanguage) {
+        guard state.language != language else { return }
+        state.language = language; AppLocalization.language = language
+        tomato.refreshLanguageLabels()
+        idle?.window?.refreshLanguage()
+        settings?.title = localized("Tommi · Preferences", "朱果 · 偏好设置")
+        if let menu = status.menu { rebuildMenu(menu) }
+        status.button?.toolTip = isFocusing ? localized("Remaining: ", "剩余：") + timeText(state.remaining()) : "朱果 · Tommi"
+        refreshSettings(); save()
+    }
     private func refreshSettings() {
         if let settings {
             let host = NSHostingView(rootView: SettingsView(controller: self))
             settings.contentView = host
             settings.setContentSize(host.fittingSize)
+            if let visible = (settings.screen ?? NSScreen.main)?.visibleFrame {
+                var frame = settings.frame
+                frame.origin.x = max(visible.minX + 8, min(frame.minX, visible.maxX - frame.width - 8))
+                frame.origin.y = max(visible.minY + 8, min(frame.minY, visible.maxY - frame.height - 8))
+                settings.setFrame(frame, display: true)
+            }
         }
     }
-    func menuWillOpen(_ menu: NSMenu) { rebuildMenu(menu) }
+    func menuWillOpen(_ menu: NSMenu) { menuIsTracking = true; idle?.touch(); rebuildMenu(menu) }
+    func menuDidClose(_ menu: NSMenu) { menuIsTracking = false; idle?.touch() }
+    func windowWillClose(_ notification: Notification) { if notification.object as? NSWindow === settings { idle?.touch() } }
+    func windowDidChangeScreen(_ notification: Notification) {
+        if let changed = notification.object as? NSWindow, changed === settings, settingsVisible { refreshSettings() }
+    }
     private func rebuildMenu(_ menu: NSMenu) {
         menu.removeAllItems()
         let title = isAlarming ? localized("Time for a break", "该休息了") : isFocusing ? timeText(state.remaining()) : "朱果 · Tommi"
@@ -222,11 +261,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         do { try store.save(state) }
         catch { if !hasReportedSaveError { hasReportedSaveError = true; showError(localized("Your settings could not be saved. Check free space and folder permissions.", "无法保存设置，请检查磁盘空间与目录权限。")) } }
     }
-    private func ensureVisible() {
+    func ensureVisible() {
         guard panel != nil else { return }
         let frames = NSScreen.screens.map(\.visibleFrame)
         if frames.contains(where: { $0.intersection(panel.frame).width >= 60 && $0.intersection(panel.frame).height >= 60 }) { return }
-        if let frame = frames.first { panel.setFrameOrigin(NSPoint(x: frame.maxX - panel.frame.width - 30, y: frame.maxY - panel.frame.height - 30)) }
+        if let frame = frames.first {
+            move(by: NSPoint(x: frame.maxX - panel.frame.width - 30 - panel.frame.minX,
+                             y: frame.maxY - panel.frame.height - 30 - panel.frame.minY))
+        }
     }
     private func timeText(_ seconds: Int) -> String { String(format: "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60) }
     private func showError(_ text: String) { let alert = NSAlert(); alert.messageText = "Tommi"; alert.informativeText = text; alert.runModal() }

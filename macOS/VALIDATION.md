@@ -2,6 +2,12 @@
 
 The Mac edition shares the existing tomato artwork, vector numeral paths, detent synthesis design, landing samples, and shake thresholds with the Windows edition. The operating-system integration is a separate Swift implementation.
 
+## 1.1.20 parity verification
+
+The hanging interaction and language selection target Windows 1.1.31 behavior. Shared samples run the actual C# and Swift motion models; native checks separately exercise startup, short pulls, pickup, return interruption, the one-minute idle deadline and state-preserving language changes. See the [platform parity record](../docs/PLATFORM-PARITY.md) for version mapping, required checks and native platform differences.
+
+Report the input driver used for each UI result. View-action checks do not prove OS-level pointer delivery or transparent-window click-through; unavailable input permission must be reported as skipped. Physical-display and sustained performance limits below remain applicable.
+
 ## 1.1.19 stability regressions
 
 Local Apple Silicon testing passes 13 domain/login tests, including fractional deadlines across ten save/load cycles, legacy ISO dates and invalid deadline rejection. The isolated native stability run checks expiry before leaving menu-tracking mode, actual Preferences preview start/stop, reopening Preferences during playback, restarting/automatic expiry, preset dismissal and exclusion during focus. It never changes real login items or daily timer state.

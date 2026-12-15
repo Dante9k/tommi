@@ -15,9 +15,16 @@ enum UIVerification {
         func require(_ condition: @autoclosure () -> Bool, _ message: String) {
             if !condition() { fputs("UI verification failed: \(message)\n", stderr); exit(1) }
         }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 30) {
+        DispatchQueue.global().asyncAfter(deadline: .now() + (CommandLine.arguments.contains("--verify-parity") ? 110 : 30)) {
             fputs("UI verification timed out\n", stderr); exit(1)
         }
+        if CommandLine.arguments.contains("--verify-parity") {
+            ParityVerification.run(controller: c, directory: directory)
+            return
+        }
+        // Existing lifecycle checks exercise the editor; parity checks above also
+        // verify the real startup hanging state before revealing it.
+        c.idle.reveal()
         if CommandLine.arguments.contains("--verify-stability") {
             StabilityVerification.run(controller: c, directory: directory)
             return
@@ -143,22 +150,35 @@ enum UIVerification {
                     }
                 }
             }
+            // Rendering the reminder capture may be slow on a busy builder.
+            // Measure from the actual input sequence, not from process startup.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: finishDrag)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.6) {
+        func finishDrag() {
             checkDragPosition()
-            require(dragSamples == 25 && !c.isAnimating && c.panel.frame.width == 220, "Continuous drag survives complete reminder-to-editor resize")
+            require(dragSamples == 25 && !c.isAnimating && c.panel.frame.width == 220, "Continuous drag survives complete reminder-to-editor resize: samples=\(dragSamples), animating=\(c.isAnimating), width=\(c.panel.frame.width)")
             c.tomato.resetGesture(); c.savePosition()
             require(abs((c.state.x ?? 0) + WidgetLayout.savedCoordinateSize - dragAnchor.x) < 0.1 && abs((c.state.y ?? 0) + WidgetLayout.savedCoordinateSize - dragAnchor.y) < 0.1, "Dragged position persists after animation")
             require(c.tomato.wantsLayer && !c.tomato.isOpaque, "Transparent widget uses a retained backing layer")
             capture("macos-after-drag")
             c.applyPreset(90)
             c.showSettings()
-            if let settings = NSApp.windows.first(where: { $0 !== c.panel && $0.styleMask.contains(.titled) }), let view = settings.contentView {
-                view.layoutSubtreeIfNeeded(); capture("macos-settings", view: view); settings.orderOut(nil)
-            } else { require(false, "Preferences window") }
-            c.start(); c.cancel()
+            Task { @MainActor in
+                if let settings = NSApp.windows.first(where: { $0 !== c.panel && $0.styleMask.contains(.titled) }), let view = settings.contentView {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                    guard let image = await VerificationCapture.capture(for: view) else { require(false, "Nonempty Preferences capture"); return }
+                    do { try image.png.write(to: directory.appendingPathComponent("macos-settings.png")) }
+                    catch { require(false, "Preferences capture write") }
+                    print("Preferences capture: \(image.method)")
+                    settings.orderOut(nil)
+                } else { require(false, "Preferences window") }
+                c.start(); c.cancel()
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                finishCancellation()
+            }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4.3) {
+
+        @MainActor func finishCancellation() {
             require(!c.isFocusing && c.panel.frame.width == 220 && c.tomato.duration == 90, "Cancel restores compact editor")
             do {
                 let persisted = try StateStore(url: directory.appendingPathComponent("state.json")).load()

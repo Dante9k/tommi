@@ -20,10 +20,14 @@ final class MacLoginItemService: LoginItemService {
 final class LoginItemController: ObservableObject {
     private let service: LoginItemService
     @Published private(set) var status: LoginItemStatus
-    @Published private(set) var errorMessage: String?
+    @Published private var errorCode: Int?
     private(set) var requestedEnabled = true
 
     init(service: LoginItemService) { self.service = service; status = service.status }
+    var errorMessage: String? {
+        guard let code = errorCode else { return nil }
+        return localized("macOS could not change this setting (\(code)). Try again after installing the app.", "macOS 未能修改登录项（\(code)），请安装程序后重试。")
+    }
     var isEnabled: Bool { status == .enabled || status == .requiresApproval }
     var needsAttention: Bool { status == .requiresApproval || status == .notFound || errorMessage != nil }
     var detail: String {
@@ -43,18 +47,17 @@ final class LoginItemController: ObservableObject {
     }
     func setEnabled(_ enabled: Bool, state: inout TimerState) {
         requestedEnabled = enabled
-        errorMessage = nil
+        errorCode = nil
         do { try LoginItemPolicy.setEnabled(enabled, state: &state, service: service) }
         catch { record(error) }
         refresh()
     }
     func refresh() {
         let actual = service.status
-        if actual != status { status = actual; errorMessage = nil }
+        if actual != status { status = actual; errorCode = nil }
     }
     func openSystemSettings() { SMAppService.openSystemSettingsLoginItems() }
     private func record(_ error: Error) {
-        let code = (error as NSError).code
-        errorMessage = localized("macOS could not change this setting (\(code)). Try again after installing the app.", "macOS 未能修改登录项（\(code)），请安装程序后重试。")
+        errorCode = (error as NSError).code
     }
 }

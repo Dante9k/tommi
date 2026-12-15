@@ -1,6 +1,6 @@
 # 发布与部署台账
 
-本文件记录已经对外提供的版本和发布事实；功能变化仍记录在 [`CHANGELOG.md`](../CHANGELOG.md)，测试范围记录在 [`docs/VALIDATION.md`](VALIDATION.md)。时间统一使用中国标准时间（UTC+8）。最后核对：2026-09-24。
+本文件记录已经对外提供的版本和发布事实；功能变化仍记录在 [`CHANGELOG.md`](../CHANGELOG.md)，测试范围记录在 [`docs/VALIDATION.md`](VALIDATION.md)。时间统一使用中国标准时间（UTC+8）。最后核对：2026-12-14，通过 GitHub API 核实 Release、分支与草稿 PR；本次未重新核实线上官网实际下载包。
 
 ## 记录规则
 
@@ -13,16 +13,20 @@
 
 | 平台 | 当前渠道 | 版本 | 状态 | 入口 |
 | --- | --- | --- | --- | --- |
-| Windows x64 | 官网下载 | 1.1.15 | 对外分发；尚无对应 GitHub Release 标签 | [官网](https://dante9k.github.io/tommi/) |
-| Windows x64 | GitHub 正式版 | 1.1.14 | 已发布 | [v1.1.14](https://github.com/Dante9k/tommi/releases/tag/v1.1.14) |
-| macOS Universal | GitHub 预览版 | 1.1.16 | 已发布；Apple Silicon 与 Intel | [macos-v1.1.16](https://github.com/Dante9k/tommi/releases/tag/macos-v1.1.16) |
+| Windows x64 | 官网入口 | 源码指向 1.1.23 | 本次未重新验证线上部署与文件内容 | [官网](https://dante9k.github.io/tommi/) |
+| Windows x64 | GitHub 正式版 | 1.1.23 | 2026-10-13 发布，含安装器、便携 ZIP 和校验文件 | [v1.1.23](https://github.com/Dante9k/tommi/releases/tag/v1.1.23) |
+| macOS Universal | GitHub 预览版 | 1.1.18 | 2026-09-25 发布；Apple Silicon 与 Intel；含 DMG、ZIP 和校验文件 | [macos-v1.1.18](https://github.com/Dante9k/tommi/releases/tag/macos-v1.1.18) |
 
-## 发布记录
+Windows 1.1.31 / macOS 1.1.20 是当前源码对齐版本，尚未公开发布；此前的修复分支记录为 Windows 1.1.31 / macOS 1.1.19。[PR #19](https://github.com/Dante9k/tommi/pull/19) 在本次核实时仍为草稿。源码版本、构建产物与公开 Release 应分别记录，不能把分支更新写成已发布。
+
+## 历史发布记录
+
+以下记录保留各次发布时的事实，不代表当前最新版本。
 
 ### Windows 1.1.15 · 官网分发
 
 - 发布于：2026-09-24 15:14；源提交：[`52c66e1`](https://github.com/Dante9k/tommi/commit/52c66e1a8e573bf62e2860c651816eaa07a695e9)。
-- 结论：Windows CI、macOS CI 和 Pages 部署通过；官网当前返回 1.1.15。
+- 结论：Windows CI、macOS CI 和 Pages 部署通过；该次核对时官网返回 1.1.15。
 - 证据：[Windows CI](https://github.com/Dante9k/tommi/actions/runs/35968490408)、[Pages 部署](https://github.com/Dante9k/tommi/actions/runs/35968490411)。
 - 制品：`TomatoFocus-1.1.15-Setup.exe`，SHA-256 `037B38C83D967C01604B815B847C67D175AF79638401F8D595A0450852D3E2C7`。
 - 制品：`TomatoFocus-1.1.15-win-x64.zip`，SHA-256 `AE79E4827C976327D23D87AB9CB01D301B3A49EC4D8686A2C88E382BDA08972E`。

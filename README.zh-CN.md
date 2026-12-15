@@ -1,6 +1,6 @@
 # Tommi
 
-**本地验收版 1.1.31（未发布）：** 修正挂回动画起始时序，减少逐帧绘制分配；包含 1.1.30 的芽头咬合交互。运行 `./package.ps1` 生成 `dist/Tommi-1.1.31-Setup.exe`，公网下载保持 1.1.23。动画测量与设备验收边界见[验证记录](docs/VALIDATION.md)。
+**本地验收版 Windows 1.1.31 / macOS 1.1.20（未发布）：** 修正挂回动画起始时序，减少逐帧绘制分配；包含 1.1.30 的芽头咬合交互。运行 `./package.ps1` 生成 `dist/Tommi-1.1.31-Setup.exe`，Mac 1.1.20 补齐枝条交互和应用内语言切换，见[双端功能对照](docs/PLATFORM-PARITY.md)。公网下载保持 Windows 1.1.23 / macOS 1.1.18。动画测量与设备验收边界见[验证记录](docs/VALIDATION.md)。
 
 [English](README.md) | 简体中文
 
